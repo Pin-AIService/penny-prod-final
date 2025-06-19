@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  pennyteams-bot:
+    build: .
+    container_name: pennyteams-bot
+    ports:
+      - "3978:3978"
+    environment:
+      - NODE_ENV=production
+      - PORT=3978
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3978/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) })"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - pennyteams-network
+
+  # Optional: Add a reverse proxy for SSL termination
+  nginx:
+    image: nginx:alpine
+    container_name: pennyteams-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - pennyteams-bot
+    restart: unless-stopped
+    networks:
+      - pennyteams-network
+
+networks:
+  pennyteams-network:
+    driver: bridge
+
+volumes:
+  pennyteams-data:
+    driver: local 
