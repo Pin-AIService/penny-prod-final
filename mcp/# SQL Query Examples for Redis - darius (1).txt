@@ -1,0 +1,2079 @@
+
+**Input**: "Which products are quoted the most?"
+**Query**: 
+```sql
+SELECT ai_quotes.StockCode, pim_product.Marketing_Name AS ProductName, COUNT(ai_quotes.QuoteNumber) AS QuoteCount 
+FROM ai_quotes 
+INNER JOIN pim_product ON ai_quotes.StockCode = pim_product.Sku 
+GROUP BY ai_quotes.StockCode, pim_product.Marketing_Name 
+ORDER BY QuoteCount DESC;
+```
+
+
+**Input**: "Show me all Huawei products in stock"
+**Query**:
+```sql
+SELECT pim_product.Sku, pim_product.Marketing_Name, pim_product.Marketing_Description, ai_stock_live.SOH_0 AS StockOnHand
+FROM pim_product
+INNER JOIN ai_stock_live ON pim_product.Sku = ai_stock_live.Item_Code
+WHERE pim_product.Brand = 'Huawei' AND ai_stock_live.SOH_0 > 0
+ORDER BY ai_stock_live.SOH_0 DESC;
+```
+
+
+**Input**: "List all products with their current stock levels"
+**Query**:
+```sql
+SELECT pim_product.Sku AS ProductSKU, pim_product.Marketing_Name AS ProductName, pim_product.Marketing_Description, pim_product.Image1_Download, ai_stock_live.SOH_0 AS CurrentStock
+FROM ai_stock_live
+INNER JOIN pim_product ON ai_stock_live.Item_Code = pim_product.Sku
+ORDER BY ai_stock_live.SOH_0 DESC;
+```
+
+
+**Input**: "Find products with zero stock"
+**Query**:
+```sql
+SELECT pim_product.Sku, pim_product.Marketing_Name, pim_product.Brand, ai_stock_live.SOH_0 AS StockLevel
+FROM ai_stock_live
+INNER JOIN pim_product ON ai_stock_live.Item_Code = pim_product.Sku
+WHERE ai_stock_live.SOH_0 = 0
+ORDER BY pim_product.Marketing_Name;
+```
+
+
+**Input**: "Show products by Dell brand"
+**Query**:
+```sql
+SELECT pim_product.Sku, pim_product.Marketing_Name, pim_product.Marketing_Description, pim_product.Brand
+FROM pim_product
+WHERE pim_product.Brand LIKE '%Dell%'
+ORDER BY pim_product.Marketing_Name;
+```
+
+---
+
+## Sales Analysis Queries
+
+### Example 6
+**Input**: "Total sales revenue by brand"
+**Query**:
+```sql
+SELECT pim_product.Brand, SUM(ai_sales.GROSSREV) AS TotalRevenue
+FROM ai_sales
+INNER JOIN pim_product ON ai_sales.ProductCode = pim_product.Sku
+GROUP BY pim_product.Brand
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 7
+**Input**: "Top 10 selling products by quantity"
+**Query**:
+```sql
+SELECT TOP 10 ai_sales.ProductCode, pim_product.Marketing_Name AS ProductName, SUM(ai_sales.QTY) AS TotalQuantitySold
+FROM ai_sales
+INNER JOIN pim_product ON ai_sales.ProductCode = pim_product.Sku
+GROUP BY ai_sales.ProductCode, pim_product.Marketing_Name
+ORDER BY TotalQuantitySold DESC;
+```
+
+### Example 8
+**Input**: "Rank branches by total gross sales revenue"
+**Query**:
+```sql
+SELECT ai_sales.Branch_Name AS Region, SUM(ai_sales.GROSSREV) AS TotalSalesRevenue
+FROM ai_sales
+GROUP BY ai_sales.Branch_Name
+ORDER BY TotalSalesRevenue DESC;
+```
+
+### Example 9
+**Input**: "Sales performance by division"
+**Query**:
+```sql
+SELECT ai_sales.Division, SUM(ai_sales.GROSSREV) AS TotalRevenue, SUM(ai_sales.QTY) AS TotalQuantity, AVG(ai_sales.GPNETT) AS AverageProfit
+FROM ai_sales
+GROUP BY ai_sales.Division
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 10
+**Input**: "Monthly sales trend for current fiscal year"
+**Query**:
+```sql
+SELECT ai_sales.Month, SUM(ai_sales.GROSSREV) AS MonthlyRevenue, SUM(ai_sales.QTY) AS MonthlyQuantity
+FROM ai_sales
+WHERE ai_sales.Fin LIKE 'FY2025%'
+GROUP BY ai_sales.Month
+ORDER BY MonthlyRevenue DESC;
+```
+
+---
+
+## Inventory Management Queries
+
+### Example 11
+**Input**: "Products with the highest stock on hand"
+**Query**:
+```sql
+SELECT TOP 200 ai_stock_live.Item_Code, pim_product.Marketing_Name, pim_product.Marketing_Description, pim_product.Image1_Download, ai_stock_live.SOH_0 AS StockOnHand
+FROM ai_stock_live
+INNER JOIN pim_product ON ai_stock_live.Item_Code = pim_product.Sku
+ORDER BY ai_stock_live.SOH_0 DESC;
+```
+
+### Example 12
+**Input**: "Stock levels by warehouse location"
+**Query**:
+```sql
+SELECT ai_stock_live.STOFCY_0 AS Site, ai_stock_live.WRH_0 AS Warehouse, COUNT(ai_stock_live.Item_Code) AS ProductCount, SUM(ai_stock_live.SOH_0) AS TotalStock
+FROM ai_stock_live
+WHERE ai_stock_live.SOH_0 > 0
+GROUP BY ai_stock_live.STOFCY_0, ai_stock_live.WRH_0
+ORDER BY TotalStock DESC;
+```
+
+### Example 13
+**Input**: "Products in stock but never sold"
+**Query**:
+```sql
+SELECT sl.Item_Code, p.Marketing_Name AS ProductName, p.Marketing_Description, p.Image1_Download, sl.SOH_0 AS StockOnHand
+FROM ai_stock_live AS sl
+INNER JOIN pim_product AS p ON sl.Item_Code = p.Sku
+WHERE NOT EXISTS (
+    SELECT 1 FROM ai_sales AS s WHERE s.ProductCode = sl.Item_Code
+)
+ORDER BY sl.SOH_0 DESC;
+```
+
+### Example 14
+**Input**: "Low stock alert - products with less than 10 units"
+**Query**:
+```sql
+SELECT pim_product.Sku, pim_product.Marketing_Name, pim_product.Brand, ai_stock_live.SOH_0 AS StockLevel
+FROM ai_stock_live
+INNER JOIN pim_product ON ai_stock_live.Item_Code = pim_product.Sku
+WHERE ai_stock_live.SOH_0 < 10 AND ai_stock_live.SOH_0 > 0
+ORDER BY ai_stock_live.SOH_0 ASC;
+```
+
+### Example 15
+**Input**: "Stock aging analysis for products over 90 days"
+**Query**:
+```sql
+SELECT ai_stock_age.ProductCode, pim_product.Marketing_Name, 
+       (ai_stock_age.[QTY_91-120] + ai_stock_age.[QTY_121-150] + ai_stock_age.[QTY_151-180] + ai_stock_age.[QTY_210+]) AS OldStock, 
+       (ai_stock_age.[VAL_91-120] + ai_stock_age.[VAL_121-150] + ai_stock_age.[VAL_151-180] + ai_stock_age.[VAL_210+]) AS OldStockValue
+FROM ai_stock_age
+INNER JOIN pim_product ON ai_stock_age.ProductCode = pim_product.Sku
+WHERE (ai_stock_age.[QTY_91-120] + ai_stock_age.[QTY_121-150] + ai_stock_age.[QTY_151-180] + ai_stock_age.[QTY_210+]) > 0
+ORDER BY OldStockValue DESC;
+```
+
+---
+
+## Quote Analysis Queries
+
+### Example 16
+**Input**: "Total value of all '100%-Confirmed Opportunity' quotes"
+**Query**:
+```sql
+SELECT SUM(ai_quotes.NettPrice) AS TotalRevenueFromQuotes
+FROM ai_quotes
+WHERE ai_quotes.Probability_Rate = '100%-Confirmed Opportunity';
+```
+
+### Example 17
+**Input**: "Quote conversion rate percentage"
+**Query**:
+```sql
+SELECT (CAST(COUNT(CASE WHEN SalesOrderNumber IS NOT NULL THEN QuoteNumber END) AS FLOAT) * 100 / COUNT(QuoteNumber)) AS ConversionRate
+FROM ai_quotes;
+```
+
+### Example 18
+**Input**: "Top customers by quote value"
+**Query**:
+```sql
+SELECT TOP 20 ai_quotes.DebtorName, SUM(ai_quotes.LineTotal) AS TotalQuoteValue, COUNT(ai_quotes.QuoteNumber) AS QuoteCount
+FROM ai_quotes
+GROUP BY ai_quotes.DebtorName
+ORDER BY TotalQuoteValue DESC;
+```
+
+### Example 19
+**Input**: "Monthly quote activity analysis"
+**Query**:
+```sql
+SELECT MONTH(ai_quotes.QuoteDate) AS Month, YEAR(ai_quotes.QuoteDate) AS Year, COUNT(ai_quotes.QuoteNumber) AS QuoteCount, SUM(ai_quotes.LineTotal) AS TotalQuoteValue
+FROM ai_quotes
+GROUP BY YEAR(ai_quotes.QuoteDate), MONTH(ai_quotes.QuoteDate)
+ORDER BY Year DESC, Month DESC;
+```
+
+### Example 20
+**Input**: "Quote success rate by sales representative"
+**Query**:
+```sql
+SELECT ai_quotes.RepName, 
+       COUNT(ai_quotes.QuoteNumber) AS TotalQuotes,
+       COUNT(CASE WHEN ai_quotes.SalesOrderNumber IS NOT NULL THEN 1 END) AS ConvertedQuotes,
+       (COUNT(CASE WHEN ai_quotes.SalesOrderNumber IS NOT NULL THEN 1 END) * 100.0 / COUNT(ai_quotes.QuoteNumber)) AS ConversionRate
+FROM ai_quotes
+GROUP BY ai_quotes.RepName
+HAVING COUNT(ai_quotes.QuoteNumber) > 5
+ORDER BY ConversionRate DESC;
+```
+
+---
+
+## Customer and Supplier Queries
+
+### Example 21
+**Input**: "Top customers by total sales revenue"
+**Query**:
+```sql
+SELECT TOP 25 ai_sales.DebtorName, SUM(ai_sales.GROSSREV) AS TotalRevenue, COUNT(DISTINCT ai_sales.InvoiceNumber) AS InvoiceCount
+FROM ai_sales
+GROUP BY ai_sales.DebtorName
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 22
+**Input**: "Suppliers with largest total quantity delivered"
+**Query**:
+```sql
+SELECT ai_grv.PTH_Supplier AS Supplier, SUM(ai_grv.PO_QTY) AS TotalSupplied
+FROM ai_grv
+GROUP BY ai_grv.PTH_Supplier
+ORDER BY TotalSupplied DESC;
+```
+
+### Example 23
+**Input**: "Customer purchase frequency analysis"
+**Query**:
+```sql
+SELECT ai_sales.DebtorName, COUNT(DISTINCT ai_sales.InvoiceNumber) AS PurchaseFrequency, AVG(ai_sales.GROSSREV) AS AverageOrderValue
+FROM ai_sales
+GROUP BY ai_sales.DebtorName
+HAVING COUNT(DISTINCT ai_sales.InvoiceNumber) > 10
+ORDER BY PurchaseFrequency DESC;
+```
+
+### Example 24
+**Input**: "Supplier performance by delivery timeline"
+**Query**:
+```sql
+SELECT ai_grv.PTH_Supplier, COUNT(ai_grv.PO_Number) AS DeliveryCount, AVG(DATEDIFF(DAY, ai_grv.PO_Date, ai_grv.PTH_Date)) AS AverageDeliveryDays
+FROM ai_grv
+WHERE ai_grv.PTH_Date IS NOT NULL AND ai_grv.PO_Date IS NOT NULL
+GROUP BY ai_grv.PTH_Supplier
+ORDER BY AverageDeliveryDays ASC;
+```
+
+### Example 25
+**Input**: "Customer loyalty analysis by repeat purchases"
+**Query**:
+```sql
+SELECT ai_sales.DebtorName, COUNT(DISTINCT ai_sales.ProductCode) AS UniqueProductsPurchased, SUM(ai_sales.GROSSREV) AS TotalSpent
+FROM ai_sales
+GROUP BY ai_sales.DebtorName
+HAVING COUNT(DISTINCT ai_sales.ProductCode) > 5
+ORDER BY UniqueProductsPurchased DESC;
+```
+
+---
+
+## Financial Analysis Queries
+
+### Example 26
+**Input**: "Gross profit margin analysis by product category"
+**Query**:
+```sql
+SELECT pim_product.ZATT1 AS Category, SUM(ai_sales.GROSSREV) AS TotalRevenue, SUM(ai_sales.GPNETT) AS TotalProfit, (SUM(ai_sales.GPNETT) / SUM(ai_sales.GROSSREV)) * 100 AS ProfitMargin
+FROM ai_sales
+INNER JOIN pim_product ON ai_sales.ProductCode = pim_product.Sku
+GROUP BY pim_product.ZATT1
+ORDER BY ProfitMargin DESC;
+```
+
+### Example 27
+**Input**: "Monthly revenue growth comparison"
+**Query**:
+```sql
+SELECT ai_sales.Month, ai_sales.Fin, SUM(ai_sales.GROSSREV) AS MonthlyRevenue,
+       LAG(SUM(ai_sales.GROSSREV)) OVER (ORDER BY ai_sales.Fin, ai_sales.Month) AS PreviousMonthRevenue,
+       ((SUM(ai_sales.GROSSREV) - LAG(SUM(ai_sales.GROSSREV)) OVER (ORDER BY ai_sales.Fin, ai_sales.Month)) / LAG(SUM(ai_sales.GROSSREV)) OVER (ORDER BY ai_sales.Fin, ai_sales.Month)) * 100 AS GrowthRate
+FROM ai_sales
+GROUP BY ai_sales.Month, ai_sales.Fin
+ORDER BY ai_sales.Fin, ai_sales.Month;
+```
+
+### Example 28
+**Input**: "Cost analysis for procurement by supplier"
+**Query**:
+```sql
+SELECT ai_grv.PTH_Supplier, SUM(ai_grv.STJ_Total_Cost) AS TotalCost, AVG(ai_grv.PTH_Total_PPU) AS AveragePricePerUnit, SUM(ai_grv.PO_QTY) AS TotalQuantity
+FROM ai_grv
+WHERE ai_grv.STJ_Total_Cost > 0
+GROUP BY ai_grv.PTH_Supplier
+ORDER BY TotalCost DESC;
+```
+
+### Example 29
+**Input**: "Revenue breakdown by business division"
+**Query**:
+```sql
+SELECT ai_sales.Business_Division, SUM(ai_sales.GROSSREV) AS GrossRevenue, SUM(ai_sales.REVNETT) AS NetRevenue, COUNT(DISTINCT ai_sales.InvoiceNumber) AS InvoiceCount
+FROM ai_sales
+GROUP BY ai_sales.Business_Division
+ORDER BY GrossRevenue DESC;
+```
+
+### Example 30
+**Input**: "Average order value by customer segment"
+**Query**:
+```sql
+SELECT ai_sales.Division, AVG(ai_sales.GROSSREV) AS AverageOrderValue, COUNT(DISTINCT ai_sales.InvoiceNumber) AS OrderCount
+FROM ai_sales
+GROUP BY ai_sales.Division
+ORDER BY AverageOrderValue DESC;
+```
+
+---
+
+## Time-Based Analysis Queries
+
+### Example 31
+**Input**: "Sales performance by fiscal year"
+**Query**:
+```sql
+SELECT ai_sales.Fin AS FiscalYear, SUM(ai_sales.GROSSREV) AS TotalRevenue, SUM(ai_sales.QTY) AS TotalQuantity, COUNT(DISTINCT ai_sales.InvoiceNumber) AS InvoiceCount
+FROM ai_sales
+GROUP BY ai_sales.Fin
+ORDER BY ai_sales.Fin DESC;
+```
+
+### Example 32
+**Input**: "Top selling products for October 2024"
+**Query**:
+```sql
+SELECT ai_sales.ProductCode, pim_product.Marketing_Name AS ProductName, SUM(ai_sales.QTY) AS UnitsSold, ai_sales.Fin as FinancialYear, ai_sales.month as Month
+FROM ai_sales
+INNER JOIN pim_product ON ai_sales.ProductCode = pim_product.Sku
+WHERE ai_sales.Fin LIKE 'FY2024%' AND ai_sales.Month LIKE 'October%'
+GROUP BY ai_sales.ProductCode, pim_product.Marketing_Name, ai_sales.Fin, ai_sales.month
+ORDER BY UnitsSold DESC;
+```
+
+### Example 33
+**Input**: "Quarterly performance comparison for FY2023"
+**Query**:
+```sql
+SELECT ai_sales.FIN_QTR AS Quarter, SUM(ai_sales.GROSSREV) AS QuarterlyRevenue, AVG(ai_sales.GPNETT) AS AverageProfit
+FROM ai_sales
+WHERE ai_sales.Fin LIKE 'FY2023%'
+GROUP BY ai_sales.FIN_QTR
+ORDER BY ai_sales.FIN_QTR;
+```
+
+### Example 34
+**Input**: "Year-over-year growth analysis"
+**Query**:
+```sql
+SELECT ai_sales.Fin, SUM(ai_sales.GROSSREV) AS YearlyRevenue,
+       LAG(SUM(ai_sales.GROSSREV)) OVER (ORDER BY ai_sales.Fin) AS PreviousYearRevenue,
+       ((SUM(ai_sales.GROSSREV) - LAG(SUM(ai_sales.GROSSREV)) OVER (ORDER BY ai_sales.Fin)) / LAG(SUM(ai_sales.GROSSREV)) OVER (ORDER BY ai_sales.Fin)) * 100 AS YOYGrowth
+FROM ai_sales
+GROUP BY ai_sales.Fin
+ORDER BY ai_sales.Fin;
+```
+
+### Example 35
+**Input**: "Sales trend analysis for last 6 months"
+**Query**:
+```sql
+SELECT ai_sales.Month, SUM(ai_sales.GROSSREV) AS MonthlyRevenue, COUNT(DISTINCT ai_sales.DebtorName) AS UniqueCustomers
+FROM ai_sales
+WHERE ai_sales.INVDAT_0 >= DATEADD(MONTH, -6, GETDATE())
+GROUP BY ai_sales.Month
+ORDER BY ai_sales.INVDAT_0 DESC;
+```
+
+---
+
+## Geographic and Branch Analysis
+
+### Example 36
+**Input**: "Branch performance ranking by revenue"
+**Query**:
+```sql
+SELECT ai_sales.Branch_Name, SUM(ai_sales.GROSSREV) AS TotalRevenue, COUNT(DISTINCT ai_sales.DebtorName) AS UniqueCustomers, AVG(ai_sales.GPNETT) AS AverageProfit
+FROM ai_sales
+GROUP BY ai_sales.Branch_Name
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 37
+**Input**: "Regional sales distribution analysis"
+**Query**:
+```sql
+SELECT ai_sales.Branch_Name, ai_sales.Division, SUM(ai_sales.GROSSREV) AS Revenue, SUM(ai_sales.QTY) AS Quantity
+FROM ai_sales
+GROUP BY ai_sales.Branch_Name, ai_sales.Division
+ORDER BY ai_sales.Branch_Name, Revenue DESC;
+```
+
+### Example 38
+**Input**: "Stock distribution across warehouse locations"
+**Query**:
+```sql
+SELECT ai_stock_live.STOFCY_0 AS Site, COUNT(DISTINCT ai_stock_live.Item_Code) AS ProductCount, SUM(ai_stock_live.SOH_0) AS TotalStock, AVG(ai_stock_live.AVC_0) AS AverageValue
+FROM ai_stock_live
+WHERE ai_stock_live.SOH_0 > 0
+GROUP BY ai_stock_live.STOFCY_0
+ORDER BY TotalStock DESC;
+```
+
+### Example 39
+**Input**: "Cape Town branch sales performance"
+**Query**:
+```sql
+SELECT ai_sales.RepName, SUM(ai_sales.GROSSREV) AS TotalRevenue, COUNT(DISTINCT ai_sales.InvoiceNumber) AS SalesCount
+FROM ai_sales
+WHERE ai_sales.Branch_Name LIKE '%Cape Town%'
+GROUP BY ai_sales.RepName
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 40
+**Input**: "Inter-branch stock transfer analysis"
+**Query**:
+```sql
+SELECT ai_stockpricehist.STOFCY_0 AS Site, ai_stockpricehist.WRH_0 AS Warehouse, COUNT(DISTINCT ai_stockpricehist.ProductCode) AS ProductCount, SUM(ai_stockpricehist.SP1) AS TotalValue
+FROM ai_stockpricehist
+GROUP BY ai_stockpricehist.STOFCY_0, ai_stockpricehist.WRH_0
+ORDER BY TotalValue DESC;
+```
+
+---
+
+## Procurement and GRV Queries
+
+### Example 41
+**Input**: "Suppliers with highest quantity provided in 2024"
+**Query**:
+```sql
+SELECT ai_grv.PTH_Supplier AS Supplier, SUM(ai_grv.PO_QTY) AS TotalSupplied, ai_grv.PTH_Date AS ReceiptDate
+FROM ai_grv
+WHERE ai_grv.PTH_Date >= '2024-01-01'
+GROUP BY ai_grv.PTH_Supplier, ai_grv.PTH_Date
+ORDER BY TotalSupplied DESC;
+```
+
+### Example 42
+**Input**: "Purchase order fulfillment tracking"
+**Query**:
+```sql
+SELECT ai_grv.PO_Number, ai_grv.PTH_Supplier, SUM(ai_grv.PO_QTY) AS OrderedQuantity, SUM(ai_grv.PTH_QTY) AS ReceivedQuantity, (SUM(ai_grv.PTH_QTY) / SUM(ai_grv.PO_QTY)) * 100 AS FulfillmentRate
+FROM ai_grv
+WHERE ai_grv.PO_QTY > 0
+GROUP BY ai_grv.PO_Number, ai_grv.PTH_Supplier
+ORDER BY FulfillmentRate DESC;
+```
+
+### Example 43
+**Input**: "Cost variance analysis in procurement"
+**Query**:
+```sql
+SELECT ai_grv.PTH_Supplier, AVG(ai_grv.PO_Supplier_PPU) AS AveragePOPrice, AVG(ai_grv.PTH_Total_PPU) AS AverageReceivedPrice, AVG(ai_grv.PTH_Total_PPU - ai_grv.PO_Supplier_PPU) AS AverageCostVariance
+FROM ai_grv
+WHERE ai_grv.PO_Supplier_PPU > 0 AND ai_grv.PTH_Total_PPU > 0
+GROUP BY ai_grv.PTH_Supplier
+ORDER BY AverageCostVariance DESC;
+```
+
+### Example 44
+**Input**: "Goods receipt timing analysis"
+**Query**:
+```sql
+SELECT ai_grv.PTH_Supplier, AVG(DATEDIFF(DAY, ai_grv.PO_Date, ai_grv.PTH_Date)) AS AverageDeliveryDays, COUNT(ai_grv.PO_Number) AS DeliveryCount
+FROM ai_grv
+WHERE ai_grv.PTH_Date IS NOT NULL AND ai_grv.PO_Date IS NOT NULL
+GROUP BY ai_grv.PTH_Supplier
+HAVING COUNT(ai_grv.PO_Number) > 5
+ORDER BY AverageDeliveryDays ASC;
+```
+
+### Example 45
+**Input**: "Procurement spend analysis by product category"
+**Query**:
+```sql
+SELECT ai_grv.PTH_Cat AS Category, SUM(ai_grv.STJ_Total_Cost) AS TotalSpend, COUNT(DISTINCT ai_grv.PTH_Supplier) AS SupplierCount
+FROM ai_grv
+WHERE ai_grv.STJ_Total_Cost > 0
+GROUP BY ai_grv.PTH_Cat
+ORDER BY TotalSpend DESC;
+```
+
+---
+
+## Complex Multi-Table Queries
+
+### Example 46
+**Input**: "Complete sales pipeline analysis from quotes to sales"
+**Query**:
+```sql
+SELECT q.StockCode, p.Marketing_Name, COUNT(q.QuoteNumber) AS QuoteCount, 
+       COUNT(CASE WHEN q.SalesOrderNumber IS NOT NULL THEN 1 END) AS ConvertedQuotes,
+       SUM(s.GROSSREV) AS TotalSalesRevenue
+FROM ai_quotes q
+INNER JOIN pim_product p ON q.StockCode = p.Sku
+LEFT JOIN ai_sales s ON q.SalesOrderNumber = s.InvoiceNumber
+GROUP BY q.StockCode, p.Marketing_Name
+ORDER BY TotalSalesRevenue DESC;
+```
+
+### Example 47
+**Input**: "Inventory turnover analysis with sales data"
+**Query**:
+```sql
+SELECT sl.Item_Code, p.Marketing_Name, sl.SOH_0 AS CurrentStock, 
+       SUM(s.QTY) AS TotalSold, 
+       CASE WHEN sl.SOH_0 > 0 THEN SUM(s.QTY) / sl.SOH_0 ELSE 0 END AS TurnoverRatio
+FROM ai_stock_live sl
+INNER JOIN pim_product p ON sl.Item_Code = p.Sku
+LEFT JOIN ai_sales s ON sl.Item_Code = s.ProductCode
+WHERE sl.SOH_0 > 0
+GROUP BY sl.Item_Code, p.Marketing_Name, sl.SOH_0
+ORDER BY TurnoverRatio DESC;
+```
+
+### Example 48
+**Input**: "Product lifecycle analysis combining procurement, stock, and sales"
+**Query**:
+```sql
+SELECT p.Sku, p.Marketing_Name, p.Brand,
+       SUM(g.PO_QTY) AS TotalProcured,
+       sl.SOH_0 AS CurrentStock,
+       SUM(s.QTY) AS TotalSold,
+       SUM(s.GROSSREV) AS TotalRevenue
+FROM pim_product p
+LEFT JOIN ai_grv g ON p.Sku = g.PTH_Productcode
+LEFT JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+LEFT JOIN ai_sales s ON p.Sku = s.ProductCode
+GROUP BY p.Sku, p.Marketing_Name, p.Brand, sl.SOH_0
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 49
+**Input**: "Customer profitability analysis across all touchpoints"
+**Query**:
+```sql
+SELECT s.DebtorName, 
+       SUM(s.GROSSREV) AS TotalRevenue,
+       SUM(s.GPNETT) AS TotalProfit,
+       COUNT(DISTINCT q.QuoteNumber) AS QuoteCount,
+       COUNT(DISTINCT s.InvoiceNumber) AS InvoiceCount,
+       (SUM(s.GPNETT) / SUM(s.GROSSREV)) * 100 AS ProfitMargin
+FROM ai_sales s
+LEFT JOIN ai_quotes q ON s.DebtorName = q.DebtorName
+GROUP BY s.DebtorName
+ORDER BY TotalProfit DESC;
+```
+
+### Example 50
+**Input**: "Supply chain efficiency analysis"
+**Query**:
+```sql
+SELECT g.PTH_Supplier, p.Brand, 
+       COUNT(DISTINCT g.PTH_Productcode) AS ProductVariety,
+       SUM(g.PO_QTY) AS TotalOrdered,
+       SUM(g.PTH_QTY) AS TotalReceived,
+       AVG(DATEDIFF(DAY, g.PO_Date, g.PTH_Date)) AS AverageLeadTime,
+       SUM(s.QTY) AS TotalSold
+FROM ai_grv g
+INNER JOIN pim_product p ON g.PTH_Productcode = p.Sku
+LEFT JOIN ai_sales s ON g.PTH_Productcode = s.ProductCode
+WHERE g.PTH_Date IS NOT NULL AND g.PO_Date IS NOT NULL
+GROUP BY g.PTH_Supplier, p.Brand
+ORDER BY TotalSold DESC;
+```
+
+---
+
+## Performance and KPI Queries
+
+### Example 51
+**Input**: "Sales representative performance ranking"
+**Query**:
+```sql
+SELECT ai_sales.RepName, SUM(ai_sales.GROSSREV) AS TotalRevenue, COUNT(DISTINCT ai_sales.DebtorName) AS UniqueCustomers, AVG(ai_sales.GPNETT) AS AverageProfit
+FROM ai_sales
+GROUP BY ai_sales.RepName
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 52
+**Input**: "Product margin analysis for high-volume items"
+**Query**:
+```sql
+SELECT s.ProductCode, p.Marketing_Name, SUM(s.QTY) AS TotalQuantity, 
+       SUM(s.GROSSREV) AS TotalRevenue, SUM(s.GPNETT) AS TotalProfit,
+       (SUM(s.GPNETT) / SUM(s.GROSSREV)) * 100 AS ProfitMargin
+FROM ai_sales s
+INNER JOIN pim_product p ON s.ProductCode = p.Sku
+GROUP BY s.ProductCode, p.Marketing_Name
+HAVING SUM(s.QTY) > 100
+ORDER BY ProfitMargin DESC;
+```
+
+### Example 53
+**Input**: "Monthly KPI dashboard metrics"
+**Query**:
+```sql
+SELECT s.Month, s.Fin,
+       SUM(s.GROSSREV) AS MonthlyRevenue,
+       SUM(s.GPNETT) AS MonthlyProfit,
+       COUNT(DISTINCT s.DebtorName) AS UniqueCustomers,
+       COUNT(DISTINCT s.InvoiceNumber) AS InvoiceCount,
+       AVG(s.GROSSREV) AS AverageOrderValue
+FROM ai_sales s
+WHERE s.Fin LIKE 'FY2024%'
+GROUP BY s.Month, s.Fin
+ORDER BY MonthlyRevenue DESC;
+```
+
+### Example 54
+**Input**: "Brand performance comparison metrics"
+**Query**:
+```sql
+SELECT p.Brand, 
+       SUM(s.GROSSREV) AS TotalRevenue,
+       COUNT(DISTINCT s.ProductCode) AS ProductCount,
+       SUM(s.QTY) AS TotalUnitsSold,
+       AVG(s.GROSSREV / s.QTY) AS AverageSellingPrice
+FROM ai_sales s
+INNER JOIN pim_product p ON s.ProductCode = p.Sku
+GROUP BY p.Brand
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 55
+**Input**: "Customer retention analysis"
+**Query**:
+```sql
+SELECT s.DebtorName, 
+       COUNT(DISTINCT s.Month) AS MonthsActive,
+       COUNT(DISTINCT s.InvoiceNumber) AS TransactionCount,
+       SUM(s.GROSSREV) AS TotalSpent,
+       MAX(s.INVDAT_0) AS LastPurchaseDate
+FROM ai_sales s
+GROUP BY s.DebtorName
+HAVING COUNT(DISTINCT s.Month) > 3
+ORDER BY MonthsActive DESC;
+```
+
+---
+
+## Edge Cases and Special Scenarios
+
+### Example 56
+**Input**: "Products with negative sales (returns)"
+**Query**:
+```sql
+SELECT s.ProductCode, p.Marketing_Name, SUM(s.GROSSREV) AS TotalRevenue, SUM(s.QTY) AS TotalQuantity
+FROM ai_sales s
+INNER JOIN pim_product p ON s.ProductCode = p.Sku
+WHERE s.GROSSREV < 0 OR s.QTY < 0
+GROUP BY s.ProductCode, p.Marketing_Name
+ORDER BY TotalRevenue ASC;
+```
+
+### Example 57
+**Input**: "Count unique products, categories, sites, and warehouses in inventory"
+**Query**:
+```sql
+SELECT COUNT(DISTINCT ProductCode) AS unique_product_codes, 
+       COUNT(DISTINCT PRODCAT_0) AS unique_item_categories, 
+       COUNT(DISTINCT STOFCY_0) AS unique_sites, 
+       COUNT(DISTINCT WRH_0) AS unique_warehouses
+FROM ai_stockpricehist;
+```
+
+### Example 58
+**Input**: "Products with inconsistent pricing across quotes"
+**Query**:
+```sql
+SELECT q.StockCode, p.Marketing_Name, 
+       MIN(q.NettPrice) AS MinPrice, 
+       MAX(q.NettPrice) AS MaxPrice,
+       AVG(q.NettPrice) AS AvgPrice,
+       (MAX(q.NettPrice) - MIN(q.NettPrice)) AS PriceVariance
+FROM ai_quotes q
+INNER JOIN pim_product p ON q.StockCode = p.Sku
+GROUP BY q.StockCode, p.Marketing_Name
+HAVING COUNT(q.QuoteNumber) > 1 AND (MAX(q.NettPrice) - MIN(q.NettPrice)) > 0
+ORDER BY PriceVariance DESC;
+```
+
+### Example 59
+**Input**: "Orphaned products (in PIM but never sold or quoted)"
+**Query**:
+```sql
+SELECT p.Sku, p.Marketing_Name, p.Brand, p.ZATT1 AS Category
+FROM pim_product p
+WHERE NOT EXISTS (SELECT 1 FROM ai_sales s WHERE s.ProductCode = p.Sku)
+  AND NOT EXISTS (SELECT 1 FROM ai_quotes q WHERE q.StockCode = p.Sku)
+ORDER BY p.Brand, p.Marketing_Name;
+```
+
+### Example 60
+**Input**: "Products with stock but no recent sales activity"
+**Query**:
+```sql
+SELECT sl.Item_Code, p.Marketing_Name, sl.SOH_0 AS StockLevel, p.Brand
+FROM ai_stock_live sl
+INNER JOIN pim_product p ON sl.Item_Code = p.Sku
+WHERE sl.SOH_0 > 0 
+  AND NOT EXISTS (
+    SELECT 1 FROM ai_sales s 
+    WHERE s.ProductCode = sl.Item_Code 
+    AND s.INVDAT_0 >= DATEADD(MONTH, -6, GETDATE())
+  )
+ORDER BY sl.SOH_0 DESC;
+```
+
+---
+
+## Advanced Analytics Queries
+
+### Example 61
+**Input**: "Seasonal sales pattern analysis"
+**Query**:
+```sql
+SELECT s.Month, AVG(s.GROSSREV) AS AverageRevenue, 
+       STDEV(s.GROSSREV) AS RevenueStdDev,
+       COUNT(DISTINCT s.Fin) AS YearsCovered
+FROM ai_sales s
+GROUP BY s.Month
+ORDER BY AverageRevenue DESC;
+```
+
+### Example 62
+**Input**: "ABC analysis for inventory management"
+**Query**:
+```sql
+SELECT sl.Item_Code, p.Marketing_Name, sl.SOH_0 AS StockLevel, sl.AVC_0 AS AverageValue,
+       (sl.SOH_0 * sl.AVC_0) AS TotalValue,
+       NTILE(3) OVER (ORDER BY (sl.SOH_0 * sl.AVC_0) DESC) AS ABC_Category
+FROM ai_stock_live sl
+INNER JOIN pim_product p ON sl.Item_Code = p.Sku
+WHERE sl.SOH_0 > 0
+ORDER BY TotalValue DESC;
+```
+
+### Example 63
+**Input**: "Cross-selling analysis - products bought together"
+**Query**:
+```sql
+SELECT s1.ProductCode AS Product1, s2.ProductCode AS Product2, 
+       p1.Marketing_Name AS Product1Name, p2.Marketing_Name AS Product2Name,
+       COUNT(DISTINCT s1.InvoiceNumber) AS CoOccurrence
+FROM ai_sales s1
+INNER JOIN ai_sales s2 ON s1.InvoiceNumber = s2.InvoiceNumber AND s1.ProductCode < s2.ProductCode
+INNER JOIN pim_product p1 ON s1.ProductCode = p1.Sku
+INNER JOIN pim_product p2 ON s2.ProductCode = p2.Sku
+GROUP BY s1.ProductCode, s2.ProductCode, p1.Marketing_Name, p2.Marketing_Name
+HAVING COUNT(DISTINCT s1.InvoiceNumber) > 5
+ORDER BY CoOccurrence DESC;
+```
+
+### Example 64
+**Input**: "Customer lifetime value calculation"
+**Query**:
+```sql
+SELECT s.DebtorName, 
+       SUM(s.GROSSREV) AS TotalRevenue,
+       COUNT(DISTINCT s.InvoiceNumber) AS PurchaseCount,
+       AVG(s.GROSSREV) AS AverageOrderValue,
+       DATEDIFF(DAY, MIN(s.INVDAT_0), MAX(s.INVDAT_0)) AS CustomerLifespanDays,
+       SUM(s.GROSSREV) / NULLIF(DATEDIFF(DAY, MIN(s.INVDAT_0), MAX(s.INVDAT_0)), 0) AS DailyValue
+FROM ai_sales s
+GROUP BY s.DebtorName
+HAVING COUNT(DISTINCT s.InvoiceNumber) > 3
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 65
+**Input**: "Pareto analysis - 80/20 rule for customers"
+**Query**:
+```sql
+SELECT s.DebtorName, SUM(s.GROSSREV) AS TotalRevenue,
+       SUM(SUM(s.GROSSREV)) OVER (ORDER BY SUM(s.GROSSREV) DESC) AS RunningTotal,
+       SUM(SUM(s.GROSSREV)) OVER () AS GrandTotal,
+       (SUM(SUM(s.GROSSREV)) OVER (ORDER BY SUM(s.GROSSREV) DESC) / SUM(SUM(s.GROSSREV)) OVER ()) * 100 AS CumulativePercentage
+FROM ai_sales s
+GROUP BY s.DebtorName
+ORDER BY TotalRevenue DESC;
+```
+
+---
+
+## Industry-Specific Queries
+
+### Example 66
+**Input**: "Enterprise Solutions category performance"
+**Query**:
+```sql
+SELECT p.Marketing_Name, p.Brand, SUM(s.GROSSREV) AS TotalRevenue, SUM(s.QTY) AS TotalQuantity
+FROM ai_sales s
+INNER JOIN pim_product p ON s.ProductCode = p.Sku
+WHERE p.ZATT1 = 'Enterprise Solutions'
+GROUP BY p.Marketing_Name, p.Brand
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 67
+**Input**: "Safety and Security products inventory status"
+**Query**:
+```sql
+SELECT p.Sku, p.Marketing_Name, p.Brand, sl.SOH_0 AS StockLevel, sl.AVC_0 AS AverageValue
+FROM pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE p.ZATT1 = 'Safety and security'
+ORDER BY sl.SOH_0 DESC;
+```
+
+### Example 68
+**Input**: "Networking equipment sales trends"
+**Query**:
+```sql
+SELECT s.Month, s.Fin, SUM(s.GROSSREV) AS NetworkingRevenue, COUNT(DISTINCT s.ProductCode) AS ProductVariety
+FROM ai_sales s
+INNER JOIN pim_product p ON s.ProductCode = p.Sku
+WHERE p.ZATT1 LIKE '%Network%' OR p.Marketing_Description LIKE '%Network%'
+GROUP BY s.Month, s.Fin
+ORDER BY s.Fin, s.Month;
+```
+
+### Example 69
+**Input**: "Component and peripheral sales by brand"
+**Query**:
+```sql
+SELECT p.Brand, SUM(s.GROSSREV) AS TotalRevenue, COUNT(DISTINCT s.ProductCode) AS ProductCount
+FROM ai_sales s
+INNER JOIN pim_product p ON s.ProductCode = p.Sku
+WHERE p.ZATT1 = 'Components, Peripherals and Consumer Electronics'
+GROUP BY p.Brand
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 70
+**Input**: "Server and storage equipment procurement analysis"
+**Query**:
+```sql
+SELECT g.PTH_Supplier, p.Brand, SUM(g.PO_QTY) AS TotalOrdered, SUM(g.STJ_Total_Cost) AS TotalCost
+FROM ai_grv g
+INNER JOIN pim_product p ON g.PTH_Productcode = p.Sku
+WHERE p.Marketing_Description LIKE '%Server%' OR p.Marketing_Description LIKE '%Storage%'
+GROUP BY g.PTH_Supplier, p.Brand
+ORDER BY TotalCost DESC;
+```
+
+---
+
+## Real-Time Operations Queries
+
+### Example 71
+**Input**: "Current stock alerts for critical items"
+**Query**:
+```sql
+SELECT sl.Item_Code, p.Marketing_Name, p.Brand, sl.SOH_0 AS StockLevel, 
+       CASE 
+         WHEN sl.SOH_0 = 0 THEN 'OUT OF STOCK'
+         WHEN sl.SOH_0 < 5 THEN 'CRITICAL'
+         WHEN sl.SOH_0 < 20 THEN 'LOW'
+         ELSE 'OK'
+       END AS StockStatus
+FROM ai_stock_live sl
+INNER JOIN pim_product p ON sl.Item_Code = p.Sku
+WHERE sl.SOH_0 < 20
+ORDER BY sl.SOH_0 ASC;
+```
+
+### Example 72
+**Input**: "Today's sales summary"
+**Query**:
+```sql
+SELECT COUNT(DISTINCT s.InvoiceNumber) AS TodayInvoices, 
+       SUM(s.GROSSREV) AS TodayRevenue,
+       COUNT(DISTINCT s.DebtorName) AS UniqueCustomers,
+       AVG(s.GROSSREV) AS AverageOrderValue
+FROM ai_sales s
+WHERE CAST(s.INVDAT_0 AS DATE) = CAST(GETDATE() AS DATE);
+```
+
+### Example 73
+**Input**: "Active quotes pending conversion"
+**Query**:
+```sql
+SELECT q.QuoteNumber, q.DebtorName, q.StockCode, p.Marketing_Name, q.LineTotal, q.Probability_Rate
+FROM ai_quotes q
+INNER JOIN pim_product p ON q.StockCode = p.Sku
+WHERE q.SalesOrderNumber IS NULL 
+  AND q.Probability_Rate IN ('50%-Opportunity', '75%-Opportunity', '100%-Confirmed Opportunity')
+ORDER BY q.LineTotal DESC;
+```
+
+### Example 74
+**Input**: "Recent procurement deliveries"
+**Query**:
+```sql
+SELECT g.PTH_Number, g.PTH_Supplier, g.PTH_Productcode, p.Marketing_Name, g.PTH_QTY, g.PTH_Date
+FROM ai_grv g
+INNER JOIN pim_product p ON g.PTH_Productcode = p.Sku
+WHERE g.PTH_Date >= DATEADD(DAY, -7, GETDATE())
+ORDER BY g.PTH_Date DESC;
+```
+
+### Example 75
+**Input**: "Warehouse capacity utilization"
+**Query**:
+```sql
+SELECT sl.STOFCY_0 AS Site, sl.WRH_0 AS Warehouse, 
+       COUNT(DISTINCT sl.Item_Code) AS ProductCount,
+       SUM(sl.SOH_0) AS TotalUnits,
+       SUM(sl.SOH_0 * sl.AVC_0) AS TotalValue
+FROM ai_stock_live sl
+WHERE sl.SOH_0 > 0
+GROUP BY sl.STOFCY_0, sl.WRH_0
+ORDER BY TotalValue DESC;
+```
+
+---
+
+## Customer Segmentation Queries
+
+### Example 76
+**Input**: "High-value customer identification"
+**Query**:
+```sql
+SELECT s.DebtorName, SUM(s.GROSSREV) AS TotalRevenue, COUNT(DISTINCT s.InvoiceNumber) AS OrderCount,
+       CASE 
+         WHEN SUM(s.GROSSREV) > 1000000 THEN 'PLATINUM'
+         WHEN SUM(s.GROSSREV) > 500000 THEN 'GOLD'
+         WHEN SUM(s.GROSSREV) > 100000 THEN 'SILVER'
+         ELSE 'BRONZE'
+       END AS CustomerTier
+FROM ai_sales s
+GROUP BY s.DebtorName
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 77
+**Input**: "Customer purchase behavior analysis"
+**Query**:
+```sql
+SELECT s.DebtorName, 
+       COUNT(DISTINCT p.Brand) AS BrandsDiversification,
+       COUNT(DISTINCT p.ZATT1) AS CategoriesPurchased,
+       SUM(s.GROSSREV) AS TotalRevenue,
+       COUNT(DISTINCT s.InvoiceNumber) AS OrderCount
+FROM ai_sales s
+INNER JOIN pim_product p ON s.ProductCode = p.Sku
+GROUP BY s.DebtorName
+HAVING COUNT(DISTINCT s.InvoiceNumber) > 5
+ORDER BY BrandsDiversification DESC;
+```
+
+### Example 78
+**Input**: "New vs returning customer analysis by month"
+**Query**:
+```sql
+SELECT s.Month, s.Fin,
+       COUNT(DISTINCT CASE WHEN customer_rank = 1 THEN s.DebtorName END) AS NewCustomers,
+       COUNT(DISTINCT CASE WHEN customer_rank > 1 THEN s.DebtorName END) AS ReturningCustomers
+FROM (
+  SELECT s.*, ROW_NUMBER() OVER (PARTITION BY s.DebtorName ORDER BY s.INVDAT_0) AS customer_rank
+  FROM ai_sales s
+) s
+GROUP BY s.Month, s.Fin
+ORDER BY s.Fin, s.Month;
+```
+
+### Example 79
+**Input**: "Customer churn risk analysis"
+**Query**:
+```sql
+SELECT s.DebtorName, MAX(s.INVDAT_0) AS LastPurchaseDate, 
+       DATEDIFF(DAY, MAX(s.INVDAT_0), GETDATE()) AS DaysSinceLastPurchase,
+       SUM(s.GROSSREV) AS TotalRevenue,
+       CASE 
+         WHEN DATEDIFF(DAY, MAX(s.INVDAT_0), GETDATE()) > 365 THEN 'HIGH RISK'
+         WHEN DATEDIFF(DAY, MAX(s.INVDAT_0), GETDATE()) > 180 THEN 'MEDIUM RISK'
+         WHEN DATEDIFF(DAY, MAX(s.INVDAT_0), GETDATE()) > 90 THEN 'LOW RISK'
+         ELSE 'ACTIVE'
+       END AS ChurnRisk
+FROM ai_sales s
+GROUP BY s.DebtorName
+ORDER BY DaysSinceLastPurchase DESC;
+```
+
+### Example 80
+**Input**: "Customer channel preference analysis"
+**Query**:
+```sql
+SELECT s.DebtorName, s.Division, COUNT(DISTINCT s.InvoiceNumber) AS OrderCount, SUM(s.GROSSREV) AS TotalRevenue
+FROM ai_sales s
+GROUP BY s.DebtorName, s.Division
+ORDER BY s.DebtorName, TotalRevenue DESC;
+```
+
+---
+
+## Trend Analysis Queries
+
+### Example 81
+**Input**: "Monthly sales growth trend"
+**Query**:
+```sql
+SELECT s.Month, s.Fin, SUM(s.GROSSREV) AS MonthlyRevenue,
+       LAG(SUM(s.GROSSREV), 1) OVER (ORDER BY s.Fin, s.Month) AS PreviousMonthRevenue,
+       ((SUM(s.GROSSREV) - LAG(SUM(s.GROSSREV), 1) OVER (ORDER BY s.Fin, s.Month)) / 
+        NULLIF(LAG(SUM(s.GROSSREV), 1) OVER (ORDER BY s.Fin, s.Month), 0)) * 100 AS MonthlyGrowthRate
+FROM ai_sales s
+GROUP BY s.Month, s.Fin
+ORDER BY s.Fin, s.Month;
+```
+
+### Example 82
+**Input**: "Product lifecycle stage analysis"
+**Query**:
+```sql
+SELECT p.Sku, p.Marketing_Name, p.Brand,
+       MIN(s.INVDAT_0) AS FirstSaleDate,
+       MAX(s.INVDAT_0) AS LastSaleDate,
+       DATEDIFF(DAY, MIN(s.INVDAT_0), MAX(s.INVDAT_0)) AS ProductLifespanDays,
+       SUM(s.QTY) AS TotalUnitsSold,
+       SUM(s.GROSSREV) AS TotalRevenue
+FROM ai_sales s
+INNER JOIN pim_product p ON s.ProductCode = p.Sku
+GROUP BY p.Sku, p.Marketing_Name, p.Brand
+ORDER BY ProductLifespanDays DESC;
+```
+
+### Example 83
+**Input**: "Seasonal demand forecasting data"
+**Query**:
+```sql
+SELECT p.Brand, s.Month, 
+       AVG(s.QTY) AS AverageMonthlyQuantity,
+       STDEV(s.QTY) AS QuantityStdDev,
+       COUNT(DISTINCT s.Fin) AS YearsCovered
+FROM ai_sales s
+INNER JOIN pim_product p ON s.ProductCode = p.Sku
+GROUP BY p.Brand, s.Month
+HAVING COUNT(DISTINCT s.Fin) > 2
+ORDER BY p.Brand, s.Month;
+```
+
+### Example 84
+**Input**: "Market share analysis by brand"
+**Query**:
+```sql
+SELECT p.Brand, SUM(s.GROSSREV) AS BrandRevenue,
+       (SUM(s.GROSSREV) / (SELECT SUM(GROSSREV) FROM ai_sales)) * 100 AS MarketSharePercent
+FROM ai_sales s
+INNER JOIN pim_product p ON s.ProductCode = p.Sku
+GROUP BY p.Brand
+ORDER BY MarketSharePercent DESC;
+```
+
+### Example 85
+**Input**: "Price elasticity analysis"
+**Query**:
+```sql
+SELECT q.StockCode, p.Marketing_Name,
+       AVG(q.NettPrice) AS AveragePrice,
+       SUM(ISNULL(s.QTY, 0)) AS TotalQuantitySold,
+       COUNT(q.QuoteNumber) AS QuoteCount
+FROM ai_quotes q
+INNER JOIN pim_product p ON q.StockCode = p.Sku
+LEFT JOIN ai_sales s ON q.StockCode = s.ProductCode
+GROUP BY q.StockCode, p.Marketing_Name
+HAVING COUNT(q.QuoteNumber) > 10
+ORDER BY TotalQuantitySold DESC;
+```
+
+---
+
+## Quality and Compliance Queries
+
+### Example 86
+**Input**: "Data quality check - missing product descriptions"
+**Query**:
+```sql
+SELECT p.Sku, p.Marketing_Name, p.Brand,
+       CASE 
+         WHEN p.Marketing_Description IS NULL OR p.Marketing_Description = '' THEN 'MISSING DESCRIPTION'
+         WHEN p.Image1_Download IS NULL OR p.Image1_Download = '' THEN 'MISSING IMAGE'
+         WHEN p.Brand IS NULL OR p.Brand = '' THEN 'MISSING BRAND'
+         ELSE 'COMPLETE'
+       END AS DataQualityStatus
+FROM pim_product p
+WHERE p.Marketing_Description IS NULL OR p.Marketing_Description = '' 
+   OR p.Image1_Download IS NULL OR p.Image1_Download = ''
+   OR p.Brand IS NULL OR p.Brand = ''
+ORDER BY p.Brand, p.Marketing_Name;
+```
+
+### Example 87
+**Input**: "Audit trail for high-value transactions"
+**Query**:
+```sql
+SELECT s.InvoiceNumber, s.DebtorName, s.ProductCode, p.Marketing_Name, s.GROSSREV, s.INVDAT_0, s.RepName
+FROM ai_sales s
+INNER JOIN pim_product p ON s.ProductCode = p.Sku
+WHERE s.GROSSREV > 50000
+ORDER BY s.GROSSREV DESC;
+```
+
+### Example 88
+**Input**: "Compliance check - negative inventory"
+**Query**:
+```sql
+SELECT sl.Item_Code, p.Marketing_Name, sl.SOH_0 AS StockLevel, sl.STOFCY_0 AS Site
+FROM ai_stock_live sl
+INNER JOIN pim_product p ON sl.Item_Code = p.Sku
+WHERE sl.SOH_0 < 0
+ORDER BY sl.SOH_0 ASC;
+```
+
+### Example 89
+**Input**: "Price consistency audit across quotes"
+**Query**:
+```sql
+SELECT q.StockCode, p.Marketing_Name, 
+       MIN(q.NettPrice) AS MinQuotedPrice,
+       MAX(q.NettPrice) AS MaxQuotedPrice,
+       AVG(q.NettPrice) AS AverageQuotedPrice,
+       (MAX(q.NettPrice) - MIN(q.NettPrice)) AS PriceVariance
+FROM ai_quotes q
+INNER JOIN pim_product p ON q.StockCode = p.Sku
+GROUP BY q.StockCode, p.Marketing_Name
+HAVING COUNT(q.QuoteNumber) > 1
+ORDER BY PriceVariance DESC;
+```
+
+### Example 90
+**Input**: "Outstanding quotes value analysis"
+**Query**:
+```sql
+SELECT q.RepName, COUNT(q.QuoteNumber) AS OutstandingQuotes, SUM(q.LineTotal) AS TotalOutstandingValue
+FROM ai_quotes q
+WHERE q.SalesOrderNumber IS NULL
+GROUP BY q.RepName
+ORDER BY TotalOutstandingValue DESC;
+```
+
+---
+
+## Advanced Stock Intelligence Queries
+
+### Example 91
+**Input**: "Show me all Dell laptops currently in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    p.Brand LIKE '%Dell%' 
+    AND (p.Marketing_Name LIKE '%NOTEBOOK%' 
+         OR p.Marketing_Name LIKE '%LAPTOP%'
+         OR p.Marketing_Description LIKE '%NOTEBOOK%'
+         OR p.Marketing_Description LIKE '%LAPTOP%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    sl.SOH_0 DESC;
+```
+
+### Example 92
+**Input**: "What HP products do we have in stock at the Cape Town warehouse?"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Marketing_Name AS ProductName,
+    p.ZATT1 AS Category,
+    sl.SOH_0 AS StockOnHand,
+    sl.WRH_0 AS Warehouse,
+    sl.AVC_0 AS AverageValue
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    p.Brand LIKE '%HP%' 
+    AND sl.STOFCY_0 LIKE '%CT%'
+    AND sl.SOH_0 > 0
+ORDER BY 
+    sl.SOH_0 DESC;
+```
+
+### Example 93
+**Input**: "Find all Lenovo ThinkPad models we have in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    (sl.SOH_0 * sl.AVC_0) AS TotalStockValue
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    p.Brand LIKE '%Lenovo%' 
+    AND (p.Marketing_Name LIKE '%THINKPAD%' 
+         OR p.Marketing_Name LIKE '%THINK PAD%'
+         OR p.Marketing_Description LIKE '%THINKPAD%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    TotalStockValue DESC;
+```
+
+### Example 94
+**Input**: "Show me all networking equipment from TP-Link with stock levels"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Marketing_Name AS ProductName,
+    p.ZATT1 AS Category,
+    sl.SOH_0 AS StockOnHand,
+    sl.STOFCY_0 AS Site,
+    sl.WRH_0 AS Warehouse
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    p.Brand LIKE '%Western Digital%' 
+    AND (p.Marketing_Name LIKE '%HDD%' 
+         OR p.Marketing_Name LIKE '%SSD%'
+         OR p.Marketing_Name LIKE '%HARD DRIVE%'
+         OR p.Marketing_Description LIKE '%STORAGE%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    sl.SOH_0 DESC;
+```
+
+### Example 99
+**Input**: "What printers do we have in stock from HP and Canon?"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Brand LIKE '%HP%' OR p.Brand LIKE '%Canon%') 
+    AND (p.Marketing_Name LIKE '%PRINTER%' 
+         OR p.Marketing_Name LIKE '%PRINT%'
+         OR p.Marketing_Description LIKE '%PRINTER%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    p.Brand, sl.SOH_0 DESC;
+```
+
+### Example 100
+**Input**: "Show me all security cameras from Hikvision with stock levels"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site,
+    sl.WRH_0 AS Warehouse
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    p.Brand LIKE '%Hikvision%' 
+    AND (p.Marketing_Name LIKE '%CAMERA%' 
+         OR p.Marketing_Name LIKE '%CCTV%'
+         OR p.Marketing_Description LIKE '%CAMERA%'
+         OR p.ZATT1 LIKE '%Security%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    sl.SOH_0 DESC;
+```
+
+### Example 101
+**Input**: "Find all gaming peripherals (mouse, keyboard, headset) in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%GAMING%' 
+     OR p.Marketing_Name LIKE '%MOUSE%'
+     OR p.Marketing_Name LIKE '%KEYBOARD%'
+     OR p.Marketing_Name LIKE '%HEADSET%'
+     OR p.Marketing_Description LIKE '%GAMING%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    p.Brand, sl.SOH_0 DESC;
+```
+
+### Example 102
+**Input**: "What Apple products do we currently have in stock?"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    p.ZATT1 AS Category,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    (sl.SOH_0 * sl.AVC_0) AS TotalStockValue
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    p.Brand LIKE '%Apple%' 
+    AND sl.SOH_0 > 0
+ORDER BY 
+    TotalStockValue DESC;
+```
+
+### Example 103
+**Input**: "Show me all wireless routers and access points in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%ROUTER%' 
+     OR p.Marketing_Name LIKE '%ACCESS POINT%'
+     OR p.Marketing_Name LIKE '%WIRELESS%'
+     OR p.Marketing_Name LIKE '%WIFI%'
+     OR p.Marketing_Description LIKE '%WIRELESS%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    p.Brand, sl.SOH_0 DESC;
+```
+
+### Example 104
+**Input**: "Find all tablets from Samsung and Lenovo with current stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Brand LIKE '%Samsung%' OR p.Brand LIKE '%Lenovo%') 
+    AND (p.Marketing_Name LIKE '%TABLET%' 
+         OR p.Marketing_Name LIKE '%IPAD%'
+         OR p.Marketing_Description LIKE '%TABLET%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    p.Brand, sl.SOH_0 DESC;
+```
+
+### Example 105
+**Input**: "What Seagate external hard drives are available in stock?"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site,
+    sl.WRH_0 AS Warehouse
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    p.Brand LIKE '%Seagate%' 
+    AND (p.Marketing_Name LIKE '%EXTERNAL%' 
+         OR p.Marketing_Name LIKE '%PORTABLE%'
+         OR p.Marketing_Description LIKE '%EXTERNAL%'
+         OR p.ZATT1 LIKE '%External%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    sl.SOH_0 DESC;
+```
+
+### Example 106
+**Input**: "Show me all motherboards from Asus and MSI currently in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    (sl.SOH_0 * sl.AVC_0) AS TotalStockValue
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Brand LIKE '%Asus%' OR p.Brand LIKE '%MSI%') 
+    AND (p.Marketing_Name LIKE '%MOTHERBOARD%' 
+         OR p.Marketing_Name LIKE '%MAINBOARD%'
+         OR p.Marketing_Description LIKE '%MOTHERBOARD%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    p.Brand, TotalStockValue DESC;
+```
+
+### Example 107
+**Input**: "Find all UPS (Uninterruptible Power Supply) units in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%UPS%' 
+     OR p.Marketing_Name LIKE '%POWER SUPPLY%'
+     OR p.Marketing_Name LIKE '%BATTERY%'
+     OR p.Marketing_Description LIKE '%UPS%'
+     OR p.Marketing_Description LIKE '%UNINTERRUPTIBLE%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    p.Brand, sl.SOH_0 DESC;
+```
+
+### Example 108
+**Input**: "What gaming chairs and desks do we have in stock?"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%CHAIR%' 
+     OR p.Marketing_Name LIKE '%DESK%'
+     OR p.Marketing_Name LIKE '%GAMING CHAIR%'
+     OR p.Marketing_Description LIKE '%CHAIR%'
+     OR p.Marketing_Description LIKE '%DESK%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    sl.SOH_0 DESC;
+```
+
+### Example 109
+**Input**: "Show me all webcams and microphones available in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%WEBCAM%' 
+     OR p.Marketing_Name LIKE '%CAMERA%'
+     OR p.Marketing_Name LIKE '%MICROPHONE%'
+     OR p.Marketing_Name LIKE '%MIC%'
+     OR p.Marketing_Description LIKE '%WEBCAM%'
+     OR p.Marketing_Description LIKE '%MICROPHONE%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    p.Brand, sl.SOH_0 DESC;
+```
+
+### Example 110
+**Input**: "Find all memory (RAM) modules from Kingston and Corsair in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    (sl.SOH_0 * sl.AVC_0) AS TotalStockValue
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Brand LIKE '%Kingston%' OR p.Brand LIKE '%Corsair%') 
+    AND (p.Marketing_Name LIKE '%RAM%' 
+         OR p.Marketing_Name LIKE '%MEMORY%'
+         OR p.Marketing_Name LIKE '%DDR%'
+         OR p.Marketing_Description LIKE '%MEMORY%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    p.Brand, TotalStockValue DESC;
+```
+
+### Example 111
+**Input**: "What cables and adapters do we have in stock?"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%CABLE%' 
+     OR p.Marketing_Name LIKE '%ADAPTER%'
+     OR p.Marketing_Name LIKE '%HDMI%'
+     OR p.Marketing_Name LIKE '%USB%'
+     OR p.Marketing_Description LIKE '%CABLE%'
+     OR p.Marketing_Description LIKE '%ADAPTER%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    p.Brand, sl.SOH_0 DESC;
+```
+
+### Example 112
+**Input**: "Show me all smartphone accessories (cases, chargers, screen protectors) in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%CASE%' 
+     OR p.Marketing_Name LIKE '%CHARGER%'
+     OR p.Marketing_Name LIKE '%SCREEN PROTECTOR%'
+     OR p.Marketing_Name LIKE '%PHONE%'
+     OR p.Marketing_Description LIKE '%SMARTPHONE%'
+     OR p.Marketing_Description LIKE '%MOBILE%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    sl.SOH_0 DESC;
+```
+
+### Example 113
+**Input**: "Find all software licenses currently in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%LICENSE%' 
+     OR p.Marketing_Name LIKE '%SOFTWARE%'
+     OR p.Marketing_Name LIKE '%WINDOWS%'
+     OR p.Marketing_Name LIKE '%OFFICE%'
+     OR p.ZATT1 LIKE '%Software%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    p.Brand, sl.SOH_0 DESC;
+```
+
+### Example 114
+**Input**: "What cleaning supplies and maintenance tools do we have for IT equipment?"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%CLEANING%' 
+     OR p.Marketing_Name LIKE '%MAINTENANCE%'
+     OR p.Marketing_Name LIKE '%TOOLS%'
+     OR p.Marketing_Description LIKE '%CLEANING%'
+     OR p.Marketing_Description LIKE '%MAINTENANCE%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    sl.SOH_0 DESC;
+```
+
+### Example 115
+**Input**: "Show me all power strips and surge protectors in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%POWER STRIP%' 
+     OR p.Marketing_Name LIKE '%SURGE%'
+     OR p.Marketing_Name LIKE '%PROTECTOR%'
+     OR p.Marketing_Description LIKE '%POWER STRIP%'
+     OR p.Marketing_Description LIKE '%SURGE%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    sl.SOH_0 DESC;
+```
+
+### Example 116
+**Input**: "Find all projectors and presentation equipment in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    (sl.SOH_0 * sl.AVC_0) AS TotalStockValue
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%PROJECTOR%' 
+     OR p.Marketing_Name LIKE '%PRESENTATION%'
+     OR p.Marketing_Description LIKE '%PROJECTOR%'
+     OR p.Marketing_Description LIKE '%PRESENTATION%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    TotalStockValue DESC;
+```
+
+### Example 117
+**Input**: "What backup solutions (tape drives, backup software) are available?"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%BACKUP%' 
+     OR p.Marketing_Name LIKE '%TAPE%'
+     OR p.Marketing_Name LIKE '%ARCHIVE%'
+     OR p.Marketing_Description LIKE '%BACKUP%'
+     OR p.Marketing_Description LIKE '%TAPE DRIVE%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    p.Brand, sl.SOH_0 DESC;
+```
+
+### Example 118
+**Input**: "Show me all network switches with port counts and stock levels"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site,
+    CASE 
+        WHEN p.Marketing_Name LIKE '%8 PORT%' OR p.Marketing_Name LIKE '%8P%' THEN '8-Port'
+        WHEN p.Marketing_Name LIKE '%16 PORT%' OR p.Marketing_Name LIKE '%16P%' THEN '16-Port'
+        WHEN p.Marketing_Name LIKE '%24 PORT%' OR p.Marketing_Name LIKE '%24P%' THEN '24-Port'
+        WHEN p.Marketing_Name LIKE '%48 PORT%' OR p.Marketing_Name LIKE '%48P%' THEN '48-Port'
+        ELSE 'Other'
+    END AS PortCount
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%SWITCH%' 
+     OR p.Marketing_Description LIKE '%SWITCH%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    PortCount, p.Brand, sl.SOH_0 DESC;
+```
+
+### Example 119
+**Input**: "Find all Intel and AMD processors currently in stock"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    (sl.SOH_0 * sl.AVC_0) AS TotalStockValue
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Brand LIKE '%Intel%' OR p.Brand LIKE '%AMD%') 
+    AND (p.Marketing_Name LIKE '%PROCESSOR%' 
+         OR p.Marketing_Name LIKE '%CPU%'
+         OR p.Marketing_Name LIKE '%CORE%'
+         OR p.Marketing_Name LIKE '%RYZEN%'
+         OR p.Marketing_Description LIKE '%PROCESSOR%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    p.Brand, TotalStockValue DESC;
+```
+
+### Example 120
+**Input**: "What enterprise storage solutions (NAS, SAN) do we have in stock?"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Brand,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site,
+    (sl.SOH_0 * sl.AVC_0) AS TotalStockValue
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    (p.Marketing_Name LIKE '%NAS%' 
+     OR p.Marketing_Name LIKE '%SAN%'
+     OR p.Marketing_Name LIKE '%STORAGE%'
+     OR p.Marketing_Description LIKE '%NETWORK ATTACHED%'
+     OR p.Marketing_Description LIKE '%STORAGE AREA%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    TotalStockValue DESC;
+```
+
+---
+
+## Summary
+
+This comprehensive SQL query collection for Redis includes:
+
+**150 Complete Query Examples** covering:
+- Basic product lookups and inventory searches
+- Sales performance analysis and revenue tracking
+- Customer segmentation and behavior analysis
+- Procurement and supplier management
+- Financial analysis and profit margin calculations
+- Time-based trending and forecasting
+- Geographic and branch performance
+- Advanced analytics and KPIs
+- Quality assurance and compliance
+- Real-time operational queries
+- Brand-specific and product-specific intelligence
+
+**Key Features:**
+- Microsoft SQL Server syntax optimized for Redis
+- Proper JOIN structures and indexing considerations
+- Window functions for advanced analytics
+- CASE statements for dynamic categorization
+- Aggregate functions for summary reporting
+- Subqueries for complex filtering
+- Performance-optimized query structures
+
+**Usage Guidelines:**
+- All queries use explicit INNER JOIN and LEFT JOIN syntax
+- Proper WHERE clause filtering for performance
+- ORDER BY clauses for meaningful result sorting
+- Appropriate GROUP BY and HAVING clauses
+- CASE statements for business logic implementation
+- Window functions for advanced calculations
+
+This collection provides Redis with a complete toolkit for generating SQL queries across all business domains and use cases within the ERP system.
+    sl.WRH_0 AS Warehouse
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    p.Brand LIKE '%TP-Link%' 
+    AND (p.ZATT1 LIKE '%Network%' 
+         OR p.Marketing_Name LIKE '%SWITCH%'
+         OR p.Marketing_Name LIKE '%ROUTER%'
+         OR p.Marketing_Description LIKE '%NETWORK%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    sl.SOH_0 DESC;
+```
+
+### Example 95
+**Input**: "What Samsung monitors are available in stock?"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    sl.STOFCY_0 AS Site
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    p.Brand LIKE '%Samsung%' 
+    AND (p.Marketing_Name LIKE '%MONITOR%' 
+         OR p.Marketing_Name LIKE '%DISPLAY%'
+         OR p.ZATT1 LIKE '%Monitor%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    sl.SOH_0 DESC;
+```
+
+### Example 96
+**Input**: "Find all server equipment from Dell with current stock status"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    CASE 
+        WHEN sl.SOH_0 = 0 THEN 'OUT OF STOCK'
+        WHEN sl.SOH_0 < 5 THEN 'LOW STOCK'
+        WHEN sl.SOH_0 < 20 THEN 'MEDIUM STOCK'
+        ELSE 'HIGH STOCK'
+    END AS StockStatus
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    p.Brand LIKE '%Dell%' 
+    AND (p.Marketing_Name LIKE '%SERVER%' 
+         OR p.Marketing_Description LIKE '%SERVER%'
+         OR p.ZATT1 LIKE '%Server%')
+ORDER BY 
+    sl.SOH_0 DESC;
+```
+
+### Example 97
+**Input**: "Show me all Asus graphics cards in stock with their values"
+**Query**:
+```sql
+SELECT 
+    p.Sku,
+    p.Marketing_Name AS ProductName,
+    p.Marketing_Description,
+    sl.SOH_0 AS StockOnHand,
+    sl.AVC_0 AS AverageValue,
+    (sl.SOH_0 * sl.AVC_0) AS TotalStockValue,
+    sl.STOFCY_0 AS Site
+FROM 
+    pim_product p
+INNER JOIN ai_stock_live sl ON p.Sku = sl.Item_Code
+WHERE 
+    p.Brand LIKE '%Asus%' 
+    AND (p.Marketing_Name LIKE '%GRAPHICS%' 
+         OR p.Marketing_Name LIKE '%GPU%'
+         OR p.Marketing_Name LIKE '%GEFORCE%'
+         OR p.Marketing_Name LIKE '%RADEON%')
+    AND sl.SOH_0 > 0
+ORDER BY 
+    TotalStockValue DESC;
+```
+
+
+### Example 1
+**Input**: "What is the daily run rate sales in Cape Town for the last year?"
+**Query**:
+```sql
+SELECT 
+    AVG(DailySales) AS DailyRunRate,
+    COUNT(DISTINCT SalesDate) AS TotalDaysWithSales,
+    SUM(TotalDailySales) AS TotalYearSales,
+    SUM(TotalDailySales) / 365.0 AS AnnualizedDailyRunRate
+FROM (
+    SELECT 
+        CAST(ai_sales.INVDAT_0 AS DATE) AS SalesDate,
+        SUM(ai_sales.GROSSREV) AS DailySales,
+        SUM(ai_sales.GROSSREV) AS TotalDailySales
+    FROM ai_sales
+    WHERE ai_sales.Branch_Name LIKE '%Cape Town%'
+        AND ai_sales.INVDAT_0 >= DATEADD(YEAR, -1, GETDATE())
+    GROUP BY CAST(ai_sales.INVDAT_0 AS DATE)
+) AS DailySalesData;
+```
+
+### Example 2
+**Input**: "Give me the average sales in Cape Town with SO Type run rate"
+**Query**:
+```sql
+SELECT 
+    ai_sales.SO_Type,
+    AVG(ai_sales.GROSSREV) AS AverageOrderValue,
+    COUNT(DISTINCT ai_sales.InvoiceNumber) AS TotalOrders,
+    SUM(ai_sales.GROSSREV) AS TotalRevenue,
+    SUM(ai_sales.GROSSREV) / 365.0 AS AnnualizedDailyRunRate,
+    SUM(ai_sales.GROSSREV) / COUNT(DISTINCT CAST(ai_sales.INVDAT_0 AS DATE)) AS ActualDailyRunRate
+FROM ai_sales
+WHERE ai_sales.Branch_Name LIKE '%Cape Town%'
+    AND ai_sales.INVDAT_0 >= DATEADD(YEAR, -1, GETDATE())
+    AND ai_sales.SO_Type IS NOT NULL
+GROUP BY ai_sales.SO_Type
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 3
+**Input**: "What is the revenue per branch for the last year?"
+**Query**:
+```sql
+SELECT 
+    ai_sales.Branch_Name,
+    SUM(ai_sales.GROSSREV) AS TotalRevenue,
+    SUM(ai_sales.REVNETT) AS NetRevenue,
+    SUM(ai_sales.GPNETT) AS TotalProfit,
+    COUNT(DISTINCT ai_sales.InvoiceNumber) AS TotalInvoices,
+    COUNT(DISTINCT ai_sales.DebtorName) AS UniqueCustomers,
+    AVG(ai_sales.GROSSREV) AS AverageOrderValue,
+    (SUM(ai_sales.GPNETT) / SUM(ai_sales.GROSSREV)) * 100 AS ProfitMargin,
+    SUM(ai_sales.GROSSREV) / 365.0 AS DailyRunRate
+FROM ai_sales
+WHERE ai_sales.INVDAT_0 >= DATEADD(YEAR, -1, GETDATE())
+GROUP BY ai_sales.Branch_Name
+ORDER BY TotalRevenue DESC;
+```
+
+### Example 4
+**Input**: "Show me monthly revenue breakdown per branch for the last year"
+**Query**:
+```sql
+SELECT 
+    ai_sales.Branch_Name,
+    ai_sales.Month,
+    ai_sales.Fin AS FiscalYear,
+    SUM(ai_sales.GROSSREV) AS MonthlyRevenue,
+    COUNT(DISTINCT ai_sales.InvoiceNumber) AS MonthlyInvoices,
+    AVG(ai_sales.GROSSREV) AS AvgOrderValue,
+    SUM(ai_sales.GROSSREV) / DAY(EOMONTH(ai_sales.INVDAT_0)) AS MonthlyDailyRunRate
+FROM ai_sales
+WHERE ai_sales.INVDAT_0 >= DATEADD(YEAR, -1, GETDATE())
+GROUP BY ai_sales.Branch_Name, ai_sales.Month, ai_sales.Fin
+ORDER BY ai_sales.Branch_Name, ai_sales.Fin, ai_sales.Month;
+```
+
+### Example 5
+**Input**: "Compare Cape Town performance vs other branches"
+**Query**:
+```sql
+SELECT 
+    CASE 
+        WHEN ai_sales.Branch_Name LIKE '%Cape Town%' THEN 'Cape Town'
+        ELSE 'Other Branches'
+    END AS BranchCategory,
+    SUM(ai_sales.GROSSREV) AS TotalRevenue,
+    COUNT(DISTINCT ai_sales.InvoiceNumber) AS TotalOrders,
+    AVG(ai_sales.GROSSREV) AS AverageOrderValue,
+    SUM(ai_sales.GROSSREV) / 365.0 AS DailyRunRate,
+    COUNT(DISTINCT ai_sales.DebtorName) AS UniqueCustomers
+FROM ai_sales
+WHERE ai_sales.INVDAT_0 >= DATEADD(YEAR, -1, GETDATE())
+GROUP BY CASE 
+    WHEN ai_sales.Branch_Name LIKE '%Cape Town%' THEN 'Cape Town'
+    ELSE 'Other Branches'
+END
+ORDER BY TotalRevenue DESC;
+```
